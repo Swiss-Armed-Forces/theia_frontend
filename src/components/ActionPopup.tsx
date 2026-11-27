@@ -1,5 +1,6 @@
 import type L from "leaflet";
 import type { CampSiteState, TransportTime } from "../hooks/useGameData";
+import type { Point } from "../hooks/useRadarData";
 import {
   availableActions,
   formatAmmoType,
@@ -13,28 +14,19 @@ const ACTION_LABELS: Record<ActionKind, string> = {
   transport: "Transport",
 };
 
-/** Popup of an own camp site with the actions the player can start. */
-export default function ActionPopup({
-  map,
+/** One camp site: name, details and the actions the player can start. */
+function SiteActions({
   site,
   transportTimes,
   onStartAction,
-  onClose,
 }: {
-  map: L.Map | null;
   site: CampSiteState;
   transportTimes: TransportTime[];
   onStartAction: (kind: ActionKind) => void;
-  onClose: () => void;
 }) {
   const actions = availableActions(site, transportTimes);
   return (
-    <MapPopup
-      map={map}
-      position={site.point}
-      onClose={onClose}
-      className="action-popup"
-    >
+    <div className="action-popup-site">
       <div className="action-popup-title">{site.name}</div>
       <div className="action-popup-details">
         {site.can_launch ? "Launch site" : "Depot"} ·{" "}
@@ -58,6 +50,48 @@ export default function ActionPopup({
           ))}
         </div>
       )}
+    </div>
+  );
+}
+
+/**
+ * Popup of own camp sites with the actions the player can start.
+ *
+ * Lists several sites when their markers overlap on the map, so that the
+ * player can pick one without zooming in.
+ *
+ * @param position where the popup points to (the clicked site)
+ */
+export default function ActionPopup({
+  map,
+  position,
+  sites,
+  transportTimes,
+  onStartAction,
+  onClose,
+}: {
+  map: L.Map | null;
+  position: Point;
+  sites: CampSiteState[];
+  transportTimes: TransportTime[];
+  onStartAction: (site: CampSiteState, kind: ActionKind) => void;
+  onClose: () => void;
+}) {
+  return (
+    <MapPopup
+      map={map}
+      position={position}
+      onClose={onClose}
+      className="action-popup"
+    >
+      {sites.map((site) => (
+        <SiteActions
+          key={site.id}
+          site={site}
+          transportTimes={transportTimes}
+          onStartAction={(kind) => onStartAction(site, kind)}
+        />
+      ))}
     </MapPopup>
   );
 }

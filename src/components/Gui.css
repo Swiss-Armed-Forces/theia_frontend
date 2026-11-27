@@ -72,6 +72,13 @@
   margin: 10px 12px;
 }
 
+/* Several camp sites in one popup (overlapping markers) */
+.action-popup-site + .action-popup-site {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
+}
+
 .action-popup-title {
   font-weight: bold;
   font-size: 14px;

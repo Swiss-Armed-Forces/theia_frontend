@@ -17,6 +17,9 @@ import CampSiteMarker from "./CampSiteMarker";
 /** An action the player has started and whose target is being picked. */
 export type ActionMode = { kind: ActionKind; siteId: number };
 
+/** Camp sites whose markers are this close on screen share one popup [px]. */
+const GROUP_RADIUS_PX = 30;
+
 const BANNER_TEXT: Record<ActionKind, string> = {
   attack: "click a target",
   transport: "click a destination",
@@ -24,7 +27,9 @@ const BANNER_TEXT: Record<ActionKind, string> = {
 
 /**
  * Own camp sites of a user-controlled side and the actions started on them:
- * a click on a camp site opens its action popup; a button in the popup starts
+ * a click on a camp site opens the action popup of all camp sites whose
+ * markers overlap it on screen (so the player needn't zoom in to pick one of
+ * several close-by sites); a button in the popup starts
  * an action mode, in which the player picks the action's target. Esc or a
  * right-click cancels the action mode.
  */
@@ -54,11 +59,17 @@ export default function PlayerActionsLayer({
   // (re)opens: Leaflet itself closes an open popup when its marker is clicked
   // again, and a state update to an unchanged site ID would not re-render.
   const [popupRequest, setPopupRequest] = useState<{
+    /** The clicked site, which the popup points to */
     siteId: number;
+    /** The clicked site and the sites overlapping it, as of the click */
+    siteIds: number[];
     seq: number;
   } | null>(null);
   const popupSeq = useRef(0);
   const popupSite = campSites.find((site) => site.id === popupRequest?.siteId);
+  const popupSites = campSites.filter((site) =>
+    popupRequest?.siteIds.includes(site.id),
+  );
   const modeSite = campSites.find((site) => site.id === actionMode?.siteId);
   // Destination picked in the transport mode; its count is being entered.
   const [transportTargetId, setTransportTargetId] = useState<number | null>(
@@ -91,7 +102,26 @@ export default function PlayerActionsLayer({
     // While picking a target, camp sites don't open their popup.
     if (actionMode !== null) return;
     popupSeq.current += 1;
-    setPopupRequest({ siteId: site.id, seq: popupSeq.current });
+    setPopupRequest({
+      siteId: site.id,
+      siteIds: overlappingSites(site).map((s) => s.id),
+      seq: popupSeq.current,
+    });
+  }
+
+  /** The site and the sites within GROUP_RADIUS_PX of it, sorted by name */
+  function overlappingSites(site: CampSiteState): CampSiteState[] {
+    if (!map) return [site];
+    const toScreen = (s: CampSiteState) =>
+      map.latLngToContainerPoint([s.point.lat, s.point.lon]);
+    const center = toScreen(site);
+    return campSites
+      .filter(
+        (s) =>
+          s.id === site.id ||
+          toScreen(s).distanceTo(center) <= GROUP_RADIUS_PX,
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
   }
 
   function startAction(site: CampSiteState, kind: ActionKind) {
@@ -143,9 +173,10 @@ export default function PlayerActionsLayer({
         <ActionPopup
           key={popupRequest.seq}
           map={map}
-          site={popupSite}
+          position={popupSite.point}
+          sites={popupSites}
           transportTimes={transportTimes}
-          onStartAction={(kind) => startAction(popupSite, kind)}
+          onStartAction={startAction}
           onClose={() => setPopupRequest(null)}
         />
       )}
