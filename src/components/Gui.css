@@ -329,3 +329,12 @@
 .event-log-msg {
   overflow-wrap: anywhere;
 }
+
+.circle-annotation-label {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #6a1b7a;
+  font-weight: bold;
+  text-shadow: 0 0 3px white, 0 0 3px white;
+}

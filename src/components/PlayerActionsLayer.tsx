@@ -42,6 +42,7 @@ export default function PlayerActionsLayer({
   onActionFailed,
   actionMode,
   onActionModeChange,
+  popupsEnabled,
 }: {
   map: L.Map | null;
   team: Team;
@@ -54,6 +55,8 @@ export default function PlayerActionsLayer({
   /** Current action mode; only valid while its camp site is alive */
   actionMode: ActionMode | null;
   onActionModeChange: (mode: ActionMode | null) => void;
+  /** Whether a click on a camp site opens its popup (off while drawing) */
+  popupsEnabled: boolean;
 }) {
   // Each click on a camp site is a new request, so the popup reliably
   // (re)opens: Leaflet itself closes an open popup when its marker is clicked
@@ -100,7 +103,7 @@ export default function PlayerActionsLayer({
 
   function handleSiteClick(site: CampSiteState) {
     // While picking a target, camp sites don't open their popup.
-    if (actionMode !== null) return;
+    if (actionMode !== null || !popupsEnabled) return;
     popupSeq.current += 1;
     setPopupRequest({
       siteId: site.id,

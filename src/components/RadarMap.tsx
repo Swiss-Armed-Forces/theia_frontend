@@ -17,6 +17,9 @@ import { useEffect, useRef, useState } from "react";
 import TrajectoryLayer from "./TrajectoryLayer";
 import PlayerActionsLayer, { type ActionMode } from "./PlayerActionsLayer";
 import ClickPopup from "./ClickPopup";
+import CircleAnnotationLayer, {
+  type CircleAnnotation,
+} from "./CircleAnnotationLayer";
 import DistanceMeasurementLayer from "./DistanceMeasurementLayer";
 import GeoJsonLayer from "./GeoJsonLayer";
 import { extractState } from "../util/utils";
@@ -115,6 +118,14 @@ export default function RadarMap({
     campSites.some((site) => site.id === actionMode.siteId && site.is_alive)
       ? actionMode
       : null;
+
+  // Circle annotations, per perspective, and whether they're being drawn.
+  const [circles, setCircles] = useState<
+    Partial<Record<string, CircleAnnotation[]>>
+  >({});
+  const circleKey = team ?? "GOD";
+  const [circleMode, setCircleMode] = useState(false);
+  const activeCircleMode = circleMode && activeActionMode === null;
 
   // Points of the distance measurement; empty when inactive.
   const [distancePoints, setDistancePoints] = useState<Point[]>([]);
@@ -265,18 +276,33 @@ export default function RadarMap({
           onActionFailed={onActionFailed}
           actionMode={activeActionMode}
           onActionModeChange={setActionMode}
+          popupsEnabled={!activeCircleMode}
         />
       )}
+      <CircleAnnotationLayer
+        map={map}
+        circles={circles[circleKey] ?? []}
+        onCirclesChange={(changed) =>
+          setCircles((all) => ({ ...all, [circleKey]: changed }))
+        }
+        active={activeCircleMode}
+        onActiveChange={setCircleMode}
+        canEnter={activeActionMode === null}
+      />
       <DistanceMeasurementLayer
         map={map}
         points={distancePoints}
         onPointsChange={setDistancePoints}
-        enabled={activeActionMode === null}
+        enabled={activeActionMode === null && !activeCircleMode}
       />
       {/* A plain click while measuring only removes the measurement. */}
       <ClickPopup
         map={map}
-        enabled={activeActionMode === null && distancePoints.length === 0}
+        enabled={
+          activeActionMode === null &&
+          !activeCircleMode &&
+          distancePoints.length === 0
+        }
       />
       <div
         style={{
